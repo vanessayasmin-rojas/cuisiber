@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetRunner Quiz: Night City</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- VARIABLES & RESET --- */
+        :root {
+            --cp-yellow: #fcee0a;
+            --cp-cyan: #00f0ff;
+            --cp-red: #ff003c;
+            --cp-black: #0a0a0a;
+            --cp-dark: #121212;
+            --cp-gray: #2d2d2d;
+            --font-main: 'Rajdhani', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--cp-black);
+            color: var(--cp-yellow);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                linear-gradient(rgba(10, 10, 10, 0.9), rgba(10, 10, 10, 0.9)),
+                url('https://www.transparenttextures.com/patterns/diagmonds-light.png');
+        }
+
+        /* --- EFECTOS DE FONDO (Scanlines) --- */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 100;
+            animation: scanMov 0.3s linear infinite;
+        }
+        
+        @keyframes scanMov { 0% {background-position: 0 0;} 100% {background-position: 0 4px;} }
+
+        /* --- ESTILOS GENERALES UI --- */
+        .container {
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1, h2, h3 {
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .cyber-btn {
+            background: var(--cp-yellow);
+            color: var(--cp-black);
+            border: none;
+            padding: 15px 20px;
+            font-family: var(--font-main);
+            font-weight: 700;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            cursor: pointer;
+            position: relative;
+            transition: all 0.1s;
+            margin-bottom: 10px;
+            width: 100%;
+            display: block;
+            box-shadow: -4px 4px 0px var(--cp-cyan);
+        }
+
+        .cyber-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: -1px 1px 0px var(--cp-cyan);
+        }
+
+        .cyber-btn:disabled {
+            background: var(--cp-gray);
+            color: #666;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .glitch-text {
+            position: relative;
+            animation: glitch 3s infinite;
+        }
+
+        /* --- PANTALLAS --- */
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        /* Pantalla Inicio */
+        #start-screen {
+            text-align: center;
+            justify-content: center;
+        }
+        .logo-area {
+            margin-bottom: 40px;
+            border: 2px solid var(--cp-cyan);
+            padding: 20px;
+            background: rgba(0, 240, 255, 0.1);
+        }
+
+        /* Pantalla Juego */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            border-bottom: 1px solid var(--cp-red);
+            padding-bottom: 10px;
+        }
+        .hud span { font-weight: bold; }
+        
+        .timer-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--cp-gray);
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .timer-fill {
+            height: 100%;
+            background: var(--cp-red);
+            width: 100%;
+            transition: width 1s linear;
+        }
+
+        .question-box {
+            background: rgba(20, 20, 20, 0.9);
+            border-left: 4px solid var(--cp-yellow);
+            padding: 20px;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 15px;
+        }
+        .option-btn {
+            text-align: left;
+            font-size: 1rem;
+            background: transparent;
+            border: 1px solid var(--cp-yellow);
+            color: var(--cp-yellow);
+            box-shadow: none;
+        }
+        .option-btn.hidden {
+            visibility: hidden; /* Para el 50/50 */
+        }
+        .option-btn:hover {
+            background: rgba(252, 238, 10, 0.1);
+        }
+
+        /* Power Ups Area */
+        .powerups {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 5px;
+        }
+        .p-up {
+            background: #000;
+            border: 1px solid var(--cp-cyan);
+            color: var(--cp-cyan);
+            padding: 10px 5px;
+            font-size: 0.8rem;
+            flex: 1;
+            clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .p-up span {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: block;
+        }
+        .p-up.used {
+            opacity: 0.3;
+            pointer-events: none;
+            border-color: #555;
+            color: #555;
+        }
+
+        /* Feedback Overlay */
+        #feedback-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 50;
+            display: none; /* Flex cuando activo */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            text-align: center;
+        }
+        .feedback-content {
+            border: 2px solid var(--cp-yellow);
+            padding: 20px;
+            background: #111;
+            max-width: 400px;
+            position: relative;
+        }
+        .feedback-content h2 { margin-bottom: 15px; }
+        .correct-msg { color: var(--cp-cyan); }
+        .wrong-msg { color: var(--cp-red); }
+        .explanation { font-size: 1rem; margin: 20px 0; color: #fff; }
+
+        /* Pantalla Final */
+        .final-score {
+            font-size: 4rem;
+            color: var(--cp-yellow);
+            text-shadow: 0 0 10px var(--cp-yellow);
+            margin: 20px 0;
+        }
+        .rank-title {
+            color: var(--cp-cyan);
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+
+        /* --- ANIMACIONES CSS --- */
+        @keyframes fadeIn { from {opacity: 0; transform: translateY(20px);} to {opacity: 1; transform: translateY(0);} }
+        
+        @keyframes glitch {
+            2%, 64% { transform: translate(2px,0) skew(0deg); }
+            4%, 60% { transform: translate(-2px,0) skew(0deg); }
+            62% { transform: translate(0,0) skew(5deg); }
+        }
+        
+        .slide-out-left { animation: slideOutLeft 0.5s forwards; }
+        @keyframes slideOutLeft { to { transform: translateX(-120%); opacity: 0; } }
+
+        .slide-in-right { animation: slideInRight 0.5s forwards; }
+        @keyframes slideInRight { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <div class="container">
+        
+        <!-- PANTALLA DE INICIO -->
+        <div id="start-screen" class="screen active">
+            <div class="logo-area glitch-text">
+                <h1>Cyber<br>Quiz<br>2077</h1>
+            </div>
+            <p style="margin-bottom: 30px; color: #fff;">Conecta tu neuro-procesador y demuestra cuánto sabes de Night City.</p>
+            <button class="cyber-btn" onclick="game.start()">[ INICIAR ENLACE ]</button>
+        </div>
+
+        <!-- PANTALLA DE JUEGO -->
+        <div id="game-screen" class="screen">
+            <div class="hud">
+                <div>PTS: <span id="score-display">0</span></div>
+                <div>RACHA: <span id="streak-display">0</span></div>
+            </div>
+            
+            <div class="timer-bar"><div class="timer-fill" id="timer-bar"></div></div>
+
+            <div class="question-box" id="question-text">
+                Cargando datos...
+            </div>
+
+            <div class="options-grid" id="options-container">
+                <!-- Botones generados por JS -->
+            </div>
+
+            <div class="powerups">
+                <button class="p-up" id="btn-5050" onclick="game.use5050()">
+                    50/50
+                    <span id="count-5050">x3</span>
+                </button>
+                <button class="p-up" id="btn-time" onclick="game.useTime()">
+                    +15s
+                    <span id="count-time">x2</span>
+                </button>
+                <button class="p-up" id="btn-hack" onclick="game.useHack()">
+                    HACK
+                    <span id="count-hack">x1</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- PANTALLA RESULTADOS -->
+        <div id="end-screen" class="screen" style="text-align: center;">
+            <h2>ENLACE TERMINADO</h2>
+            <div class="final-score" id="final-score">0</div>
+            <p>NIVEL DE REPUTACIÓN:</p>
+            <div class="rank-title glitch-text" id="rank-text">NOMAD</div>
+            
+            <button class="cyber-btn" onclick="game.sendWhatsapp()" style="background: #25D366; color: #fff; border: none;">
+                ENVIAR A DOCENTE 
+            </button>
+            <button class="cyber-btn" onclick="location.reload()" style="margin-top: 10px; background: transparent; border: 1px solid var(--cp-yellow); color: var(--cp-yellow);">
+                REINICIAR SISTEMA
+            </button>
+        </div>
+
+    </div>
+
+    <!-- FEEDBACK MODAL -->
+    <div id="feedback-modal">
+        <div class="feedback-content">
+            <h2 id="fb-title">CORRECTO</h2>
+            <div class="explanation" id="fb-text">Explicación aquí...</div>
+            <button class="cyber-btn" onclick="game.nextQuestion()">CONTINUAR >></button>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE PREGUNTAS ---
+        const questionsData = [
+            {
+                q: "¿Cómo se llama el implante que V y Jackie roban a Arasaka en el prólogo?",
+                options: ["Biochip Relic", "Sandevistan Mk.V", "Cyberdeck Netwatch", "Kiroshi Optics"],
+                correct: 0,
+                expl: "El Relic es un biochip experimental de Arasaka que contiene la personalidad de Johnny Silverhand."
+            },
+            {
+                q: "En Cyberpunk: Edgerunners, ¿cuál es el implante característico de David Martínez?",
+                options: ["Brazos de Gorila", "Monocable", "Sandevistan", "Sistema de Lanzamiento de Proyectiles"],
+                correct: 2,
+                expl: "David utiliza un Sandevistan militar que le permite moverse a velocidades sobrehumanas."
+            },
+            {
+                q: "¿Qué banda domina el distrito de Watson y tiene obsesión con las mejoras cibernéticas extremas?",
+                options: ["Valentinos", "Maelstrom", "Animales", "Tyger Claws"],
+                correct: 1,
+                expl: "Los Maelstrom son conocidos por modificar sus rostros y cuerpos de forma grotesca e industrial."
+            },
+            {
+                q: "¿Quién es el líder legendario de la banda Samurai?",
+                options: ["Kerry Eurodyne", "Johnny Silverhand", "Rogue Amendiares", "Alt Cunningham"],
+                correct: 1,
+                expl: "Johnny Silverhand, interpretado por Keanu Reeves, es el líder y vocalista de Samurai."
+            },
+            {
+                q: "¿Cómo se llama la megacorporación especializada en seguridad y armamento militar?",
+                options: ["Militech", "Biotechnica", "Trauma Team", "Kang Tao"],
+                correct: 0,
+                expl: "Militech es el principal rival de Arasaka y se especializa en la fabricación de armas y contratos militares."
+            },
+            {
+                q: "¿Qué término se usa para alguien que pierde la cabeza por exceso de implantes?",
+                options: ["Netrunner", "Ciberpsicópata", "Techie", "Ripperdoc"],
+                correct: 1,
+                expl: "La ciberpsicosis es una enfermedad mental disociativa causada por una sobrecarga de implantes cibernéticos."
+            },
+            {
+                q: "¿Cuál es el nombre del bar más famoso de Night City donde se reúnen las leyendas?",
+                options: ["El Coyote Cojo", "Lizzie's Bar", "Afterlife", "Clouds"],
+                correct: 2,
+                expl: "El Afterlife es el lugar donde los mercenarios van a buscar trabajos de alto nivel."
+            },
+            {
+                q: "¿Qué personaje del anime Edgerunners es una netrunner experta?",
+                options: ["Rebecca", "Lucy", "Dorio", "Kiwi"],
+                correct: 1,
+                expl: "Lucy es una netrunner talentosa que sueña con viajar a la Luna."
+            },
+            {
+                q: "¿Cómo se llama la ciudad donde transcurre la historia?",
+                options: ["Neon City", "Night City", "Mega City One", "Neo Tokyo"],
+                correct: 1,
+                expl: "Night City es una ciudad autónoma ubicada en la Costa Oeste de los Estados Unidos."
+            },
+            {
+                q: "¿Qué servicio médico armado te rescata si pagas una suscripción premium?",
+                options: ["MaxTac", "Trauma Team", "NCPD", "DocWagon"],
+                correct: 1,
+                expl: "Trauma Team International ofrece servicios de respuesta médica rápida fuertemente armados."
+            }
+        ];
+
+        // --- LÓGICA DEL JUEGO ---
+        const game = {
+            // Estado
+            currentQ: 0,
+            score: 0,
+            streak: 0,
+            timer: null,
+            timeLeft: 30, // Segundos por pregunta
+            maxTime: 30,
+            
+            // Inventario
+            lifelines: {
+                fifty: 3,
+                hack: 1,
+                timeAdd: 2
+            },
+
+            // Elementos DOM
+            els: {
+                start: document.getElementById('start-screen'),
+                game: document.getElementById('game-screen'),
+                end: document.getElementById('end-screen'),
+                modal: document.getElementById('feedback-modal'),
+                qText: document.getElementById('question-text'),
+                opts: document.getElementById('options-container'),
+                score: document.getElementById('score-display'),
+                streak: document.getElementById('streak-display'),
+                timerBar: document.getElementById('timer-bar'),
+                rankText: document.getElementById('rank-text'),
+                finalScore: document.getElementById('final-score'),
+                
+                // Botones
+                btn50: document.getElementById('btn-5050'),
+                btnTime: document.getElementById('btn-time'),
+                btnHack: document.getElementById('btn-hack'),
+                
+                // Contadores Botones
+                c50: document.getElementById('count-5050'),
+                cTime: document.getElementById('count-time'),
+                cHack: document.getElementById('count-hack'),
+
+                // Feedback
+                fbTitle: document.getElementById('fb-title'),
+                fbText: document.getElementById('fb-text')
+            },
+
+            start: function() {
+                this.els.start.classList.remove('active');
+                this.els.start.classList.add('slide-out-left');
+                
+                setTimeout(() => {
+                    this.els.start.style.display = 'none';
+                    this.els.game.classList.add('active');
+                    this.els.game.classList.add('slide-in-right');
+                    this.loadQuestion();
+                }, 500);
+            },
+
+            loadQuestion: function() {
+                if (this.currentQ >= questionsData.length) {
+                    this.endGame();
+                    return;
+                }
+
+                const data = questionsData[this.currentQ];
+                this.els.qText.innerText = data.q;
+                this.els.opts.innerHTML = '';
+
+                // Resetear estilos de opciones
+                data.options.forEach((opt, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'cyber-btn option-btn';
+                    btn.innerText = `> ${opt}`;
+                    btn.onclick = () => this.checkAnswer(index);
+                    btn.dataset.index = index;
+                    this.els.opts.appendChild(btn);
+                });
+
+                // Reiniciar Timer
+                this.timeLeft = this.maxTime;
+                this.startTimer();
+                this.updateUI();
+            },
+
+            startTimer: function() {
+                clearInterval(this.timer);
+                this.els.timerBar.style.width = '100%';
+                this.els.timerBar.style.transition = 'none'; // Reset instantáneo
+                setTimeout(() => this.els.timerBar.style.transition = 'width 1s linear', 10);
+
+                this.timer = setInterval(() => {
+                    this.timeLeft--;
+                    const percentage = (this.timeLeft / this.maxTime) * 100;
+                    this.els.timerBar.style.width = `${percentage}%`;
+
+                    // Color crítico
+                    if(this.timeLeft < 10) this.els.timerBar.style.backgroundColor = '#ff003c';
+                    else this.els.timerBar.style.backgroundColor = '#00f0ff';
+
+                    if (this.timeLeft <= 0) {
+                        clearInterval(this.timer);
+                        this.handleTimeOut();
+                    }
+                }, 1000);
+            },
+
+            checkAnswer: function(selectedIndex) {
+                clearInterval(this.timer);
+                const data = questionsData[this.currentQ];
+                const isCorrect = selectedIndex === data.correct;
+
+                if (isCorrect) {
+                    this.score += 100 + (this.streak * 10); // Puntos base + bonus racha
+                    this.streak++;
+                    
+                    // Bonus por racha de 5
+                    if (this.streak > 0 && this.streak % 5 === 0) {
+                        this.lifelines.fifty++;
+                        this.showToast("¡RACHA! +1 Ayuda 50/50");
+                    }
+                    
+                    this.showFeedback(true, data.expl);
+                } else {
+                    this.streak = 0;
+                    this.showFeedback(false, data.expl);
+                }
+            },
+
+            handleTimeOut: function() {
+                this.streak = 0;
+                const data = questionsData[this.currentQ];
+                this.showFeedback(false, "Se acabó el tiempo. " + data.expl);
+            },
+
+            showFeedback: function(isCorrect, explanation) {
+                this.els.modal.style.display = 'flex';
+                
+                if (isCorrect) {
+                    this.els.fbTitle.innerText = "ACCESO CONCEDIDO";
+                    this.els.fbTitle.className = "correct-msg glitch-text";
+                } else {
+                    this.els.fbTitle.innerText = "ACCESO DENEGADO";
+                    this.els.fbTitle.className = "wrong-msg glitch-text";
+                }
+                
+                this.els.fbText.innerText = explanation;
+            },
+
+            nextQuestion: function() {
+                this.els.modal.style.display = 'none';
+                this.currentQ++;
+                this.updateUI(); // Actualizar inventario visual
+                this.loadQuestion();
+            },
+
+            // --- PODERES / AYUDAS ---
+
+            use5050: function() {
+                if (this.lifelines.fifty <= 0) return;
+                
+                const data = questionsData[this.currentQ];
+                const buttons = Array.from(this.els.opts.children);
+                
+                // Filtrar botones incorrectos
+                const wrongIndexes = buttons
+                    .map((btn, i) => i)
+                    .filter(i => i !== data.correct);
+                
+                // Elegir 2 al azar para ocultar
+                const shuffled = wrongIndexes.sort(() => 0.5 - Math.random());
+                const toHide = shuffled.slice(0, 2);
+
+                toHide.forEach(idx => {
+                    buttons[idx].classList.add('hidden');
+                });
+
+                this.lifelines.fifty--;
+                this.updateUI();
+            },
+
+            useTime: function() {
+                if (this.lifelines.timeAdd <= 0) return;
+                this.timeLeft += 15;
+                
+                // Actualizar barra visualmente (truco simple)
+                const percentage = (this.timeLeft / this.maxTime) * 100;
+                // Permitir que la barra se desborde un poco o limitarla
+                this.els.timerBar.style.width = `${Math.min(percentage, 100)}%`;
+                
+                this.lifelines.timeAdd--;
+                this.updateUI();
+            },
+
+            useHack: function() {
+                if (this.lifelines.hack <= 0) return;
+                
+                clearInterval(this.timer);
+                const data = questionsData[this.currentQ];
+                
+                // Marcar visualmente la correcta
+                const buttons = this.els.opts.children;
+                buttons[data.correct].style.background = "var(--cp-yellow)";
+                buttons[data.correct].style.color = "var(--cp-black)";
+                
+                this.lifelines.hack--;
+                this.updateUI();
+
+                // Esperar 1s y procesar como correcta
+                setTimeout(() => {
+                    this.checkAnswer(data.correct);
+                }, 1000);
+            },
+
+            // --- UTILS ---
+
+            updateUI: function() {
+                this.els.score.innerText = this.score;
+                this.els.streak.innerText = this.streak;
+
+                // Actualizar botones de ayuda
+                this.els.c50.innerText = `x${this.lifelines.fifty}`;
+                this.els.btn50.disabled = this.lifelines.fifty === 0;
+                if(this.lifelines.fifty === 0) this.els.btn50.classList.add('used');
+                else this.els.btn50.classList.remove('used');
+
+                this.els.cTime.innerText = `x${this.lifelines.timeAdd}`;
+                this.els.btnTime.disabled = this.lifelines.timeAdd === 0;
+                if(this.lifelines.timeAdd === 0) this.els.btnTime.classList.add('used');
+                else this.els.btnTime.classList.remove('used');
+
+                this.els.cHack.innerText = `x${this.lifelines.hack}`;
+                this.els.btnHack.disabled = this.lifelines.hack === 0;
+                if(this.lifelines.hack === 0) this.els.btnHack.classList.add('used');
+                else this.els.btnHack.classList.remove('used');
+            },
+
+            showToast: function(msg) {
+                // Simple alerta visual en el HUD
+                const originalText = this.els.score.innerText;
+                this.els.score.innerText = "BONUS!";
+                this.els.score.style.color = "var(--cp-cyan)";
+                setTimeout(() => {
+                    this.els.score.innerText = this.score;
+                    this.els.score.style.color = "var(--cp-yellow)";
+                }, 1500);
+            },
+
+            endGame: function() {
+                this.els.game.style.display = 'none';
+                this.els.end.classList.add('active');
+                this.els.finalScore.innerText = this.score;
+                
+                // Calcular Ranking
+                const maxPossible = questionsData.length * 150; // Aprox
+                const percentage = this.score / maxPossible;
+                let rank = "CHATARRERO";
+
+                if (percentage > 0.8) rank = "LEYENDA DE NIGHT CITY";
+                else if (percentage > 0.6) rank = "EDGERUNNER";
+                else if (percentage > 0.4) rank = "MERCENARIO";
+                else if (percentage > 0.2) rank = "PUNK CALLEJERO";
+
+                this.els.rankText.innerText = rank;
+                this.rankResult = rank; // Guardar para whatsapp
+            },
+
+            sendWhatsapp: function() {
+                const phone = "543813243213";
+                const text = `Hola Profe, he completado el CyberQuiz.\n\nPuntaje: ${this.score}\nRango: ${this.rankResult}\n\nEnviado desde la Net.`;
+                const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+                window.open(url, '_blank');
+            }
+        };
+
+    </script>
+</body>
+</html>
